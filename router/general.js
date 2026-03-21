@@ -1,128 +1,102 @@
-// Importamos express
+// Importa el framework Express
 const express = require('express');
 
-// Importamos axios para peticiones async
+// Importa Axios para hacer solicitudes HTTP (simula llamadas a API)
 const axios = require('axios');
 
-// Importamos libros
+// Importa la base de datos de libros (objeto local)
 let books = require("./booksdb.js");
 
-// Importamos funciones de auth
-let isValid = require("./auth_users.js").isValid;
-let users = require("./auth_users.js").users;
-
-// Creamos router público
+// Crea un router para manejar rutas públicas
 const public_users = express.Router();
 
-// Registro de usuario
-public_users.post("/register", (req,res) => {
 
-  const { username, password } = req.body; // Datos del body
-
-  // Validamos datos
-  if (!username || !password) {
-    return res.status(400).json({ message: "Username and password required" });
-  }
-
-  // Verificamos si ya existe
-  if (isValid(username)) {
-    return res.status(409).json({ message: "User already exists" });
-  }
-
-  // Guardamos usuario
-  users.push({ username, password });
-
-  return res.status(200).json({ message: "User successfully registered" });
-});
-
-// Obtener todos los libros
+// 📚 Obtener todos los libros
 public_users.get('/', async function (req, res) {
-
-  // Simulamos async con Promise
-  const getBooks = new Promise((resolve, reject) => {
-    resolve(books);
-  });
-
-  const data = await getBooks; // Esperamos resultado
-
-  res.json(data); // Enviamos libros
-});
-
-// Buscar libro por ISBN (async/await con axios)
-public_users.get('/isbn/:isbn', async function (req, res) {
   try {
+    // Hace una petición GET al mismo servidor (simulación de API)
     const response = await axios.get('http://localhost:5000/');
-    const books = response.data;
-
-    const isbn = req.params.isbn;
-    const book = books[isbn];
-
-    if (book) {
-      res.json(book);
-    } else {
-      res.status(404).json({ message: "Book not found" });
-    }
+    
+    // Devuelve la respuesta obtenida
+    return res.status(200).json(response.data);
 
   } catch (error) {
-    res.status(500).json({ message: "Error fetching data" });
+    // Manejo de errores si falla la petición
+    return res.status(500).json({ message: "Error retrieving books" });
   }
 });
 
-// Buscar por autor (Promise)
-public_users.get('/author/:author', function (req, res) {
 
-  axios.get('http://localhost:5000/')
-    .then(response => {
+// 🔎 Obtener libro por ISBN
+public_users.get('/isbn/:isbn', async function (req, res) {
 
-      const books = Object.values(response.data);
-      const author = req.params.author;
-
-      const filteredBooks = books.filter(book => book.author === author);
-
-      res.json(filteredBooks);
-
-    })
-    .catch(() => {
-      res.status(500).json({ message: "Error fetching data" });
-    });
-
-});
-
-// Buscar por título
-public_users.get('/title/:title', function (req, res) {
-
-  const title = req.params.title;
-
-  const booksArray = Object.values(books);
-
-  const filteredBooks = booksArray.filter(
-    book => book.title === title
-  );
-
-  if (filteredBooks.length > 0) {
-    res.json(filteredBooks);
-  } else {
-    res.status(404).json({
-      message: "No books found with this title"
-    });
-  }
-});
-
-// Obtener reviews
-public_users.get('/review/:isbn', function (req, res) {
-
+  // Extrae el parámetro ISBN de la URL
   const isbn = req.params.isbn;
 
-  const book = books[isbn];
+  try {
+    // Hace una petición al endpoint correspondiente con el ISBN
+    const response = await axios.get(`http://localhost:5000/isbn/${isbn}`);
 
-  if (book) {
-    res.json(book.reviews);
-  } else {
-    res.status(404).json({
-      message: "Book not found"
-    });
+    // Devuelve la información del libro
+    return res.status(200).json(response.data);
+
+  } catch (error) {
+    // Manejo de error
+    return res.status(500).json({ message: "Error retrieving book by ISBN" });
   }
 });
 
-// Exportamos router
+
+// 👨‍💼 Obtener libros por autor
+public_users.get('/author/:author', async function (req, res) {
+
+  // Extrae el autor desde la URL
+  const author = req.params.author;
+
+  try {
+    // Llama al endpoint filtrando por autor
+    const response = await axios.get(`http://localhost:5000/author/${author}`);
+
+    // Devuelve los libros encontrados
+    return res.status(200).json(response.data);
+
+  } catch (error) {
+    // Manejo de error
+    return res.status(500).json({ message: "Error retrieving books by author" });
+  }
+});
+
+
+// 📖 Obtener libros por título
+public_users.get('/title/:title', async function (req, res) {
+
+  // Extrae el título desde la URL
+  const title = req.params.title;
+
+  try {
+    // Hace la solicitud al endpoint con el título
+    const response = await axios.get(`http://localhost:5000/title/${title}`);
+
+    // Devuelve los libros encontrados
+    return res.status(200).json(response.data);
+
+  } catch (error) {
+    // Manejo de errores
+    return res.status(500).json({ message: "Error retrieving books by title" });
+  }
+});
+
+
+// ⭐ Obtener reseñas de un libro por ISBN
+public_users.get('/review/:isbn', function (req, res) {
+
+  // Extrae el ISBN
+  const isbn = req.params.isbn;
+
+  // Accede directamente al objeto de libros y retorna las reseñas
+  return res.status(200).json(books[isbn].reviews);
+});
+
+
+// Exporta el router para usarlo en la app principal
 module.exports.general = public_users;
