@@ -1,101 +1,128 @@
+// Importamos express
 const express = require('express');
+
+// Importamos axios para peticiones async
+const axios = require('axios');
+
+// Importamos libros
 let books = require("./booksdb.js");
+
+// Importamos funciones de auth
 let isValid = require("./auth_users.js").isValid;
 let users = require("./auth_users.js").users;
+
+// Creamos router público
 const public_users = express.Router();
 
-
+// Registro de usuario
 public_users.post("/register", (req,res) => {
-  //Write your code here
-  return res.status(300).json({message: "Yet to be implemented"});
+
+  const { username, password } = req.body; // Datos del body
+
+  // Validamos datos
+  if (!username || !password) {
+    return res.status(400).json({ message: "Username and password required" });
+  }
+
+  // Verificamos si ya existe
+  if (isValid(username)) {
+    return res.status(409).json({ message: "User already exists" });
+  }
+
+  // Guardamos usuario
+  users.push({ username, password });
+
+  return res.status(200).json({ message: "User successfully registered" });
 });
 
-// Get the book list available in the shop
-public_users.get('/', function (req, res) {
-    
-    // Importamos el objeto de libros desde la base de datos simulada
-    const books = require('./booksdb.js');
-    
-    // Convertimos el objeto de libros a formato JSON legible
-    // JSON.stringify convierte el objeto en string JSON
-    // null, 2 sirve para formatearlo bonito (indentación)
-    const booksJSON = JSON.stringify(books, null, 2);
-    
-    // Enviamos la respuesta al cliente con todos los libros
-    res.send(booksJSON);
+// Obtener todos los libros
+public_users.get('/', async function (req, res) {
+
+  // Simulamos async con Promise
+  const getBooks = new Promise((resolve, reject) => {
+    resolve(books);
+  });
+
+  const data = await getBooks; // Esperamos resultado
+
+  res.json(data); // Enviamos libros
 });
 
-// Get book details based on ISBN
+// Buscar libro por ISBN (async/await con axios)
 public_users.get('/isbn/:isbn', async function (req, res) {
-    try {
-        const response = await axios.get('http://localhost:5000/');
-        const books = response.data;
-
-        const isbn = req.params.isbn;
-        const book = books[isbn];
-
-        if (book) {
-            res.json(book);
-        } else {
-            res.status(404).json({ message: "Book not found" });
-        }
-    } catch (error) {
-        res.status(500).json({ message: "Error fetching data" });
-    }
-});
-  
-// Get book details based on author
-public_users.get('/author/:author', async function (req, res) {
-    try {
-        const response = await axios.get('http://localhost:5000/');
-        const books = Object.values(response.data);
-
-        const author = req.params.author;
-
-        const filteredBooks = books.filter(
-            book => book.author === author
-        );
-
-        res.json(filteredBooks);
-    } catch (error) {
-        res.status(500).json({ message: "Error fetching data" });
-    }
-});
-
-// Get all books based on title
-public_users.get('/title/:title', function (req, res) {
-
-    const title = req.params.title;
-
-    const booksArray = Object.values(books);
-
-    const filteredBooks = booksArray.filter(
-        book => book.title === title
-    );
-
-    if (filteredBooks.length > 0) {
-        res.send(JSON.stringify(filteredBooks, null, 2));
-    } else {
-        res.status(404).json({
-            message: "No books found with this title"
-        });
-    }
-});
-
-//  Get book review
-public_users.get('/review/:isbn', function (req, res) {
+  try {
+    const response = await axios.get('http://localhost:5000/');
+    const books = response.data;
 
     const isbn = req.params.isbn;
-
     const book = books[isbn];
 
     if (book) {
-        res.send(JSON.stringify(book.reviews, null, 2));
+      res.json(book);
     } else {
-        res.status(404).json({
-            message: "Book not found"
-        });
+      res.status(404).json({ message: "Book not found" });
     }
+
+  } catch (error) {
+    res.status(500).json({ message: "Error fetching data" });
+  }
 });
 
+// Buscar por autor (Promise)
+public_users.get('/author/:author', function (req, res) {
+
+  axios.get('http://localhost:5000/')
+    .then(response => {
+
+      const books = Object.values(response.data);
+      const author = req.params.author;
+
+      const filteredBooks = books.filter(book => book.author === author);
+
+      res.json(filteredBooks);
+
+    })
+    .catch(() => {
+      res.status(500).json({ message: "Error fetching data" });
+    });
+
+});
+
+// Buscar por título
+public_users.get('/title/:title', function (req, res) {
+
+  const title = req.params.title;
+
+  const booksArray = Object.values(books);
+
+  const filteredBooks = booksArray.filter(
+    book => book.title === title
+  );
+
+  if (filteredBooks.length > 0) {
+    res.json(filteredBooks);
+  } else {
+    res.status(404).json({
+      message: "No books found with this title"
+    });
+  }
+});
+
+// Obtener reviews
+public_users.get('/review/:isbn', function (req, res) {
+
+  const isbn = req.params.isbn;
+
+  const book = books[isbn];
+
+  if (book) {
+    res.json(book.reviews);
+  } else {
+    res.status(404).json({
+      message: "Book not found"
+    });
+  }
+});
+
+// Exportamos router
 module.exports.general = public_users;
